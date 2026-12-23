@@ -4,6 +4,10 @@ A small mod for GTA VI 1.0.2.1 running under [VODKA](https://github.com/skuza-os
 
 [Описание на русском](README.ru.md)
 
+**Early test version.** 1.5 has not been run in the real game yet, see [What has been tested](#what-has-been-tested).
+
+**Download:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.5-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.5-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.5-12GB.zip)
+
 ## The problem
 
 A fixed draw distance is a compromise in both directions. It is too long for a crowded district, where frames come late, and too short for an open road, where the card has time to spare. Card memory behaves the same way: once it runs out, data moves back and forth over the bus and the game stutters.
@@ -43,7 +47,7 @@ The DLL is the same in all three. Only the settings differ.
 
 ## Install
 
-1. Download the archive for your card from [Releases](../../releases) and unpack it into the folder with `vodka.exe`, so that both files land in `mods`.
+1. Download the archive for your card (links at the top) and unpack it into the folder with `vodka.exe`, so that both files land in `mods`.
 2. If you have an older `GtaPoolLimit.dll` in `mods`, delete it: that was the name of this mod up to 1.4.
 3. Start VODKA as usual. Leave **Draw distance** in F10 alone: the mod controls it now.
 4. After playing, look at `mods/VIPoolLimit.log`. It lists every change and its reason.
