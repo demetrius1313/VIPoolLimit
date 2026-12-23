@@ -1,10 +1,10 @@
 # VIPoolLimit
 
-A small mod for GTA VI 1.0.2.1 running under [VODKA](https://github.com/skuza-oss/vodka). It keeps the frame rate steadier by adjusting the draw distance and off-screen streaming while you play, instead of leaving them at one fixed setting.
+A small mod for GTA VI 1.0.2.1 running under [VODKA](https://github.com/skuza-oss/vodka). It keeps the frame rate steadier by adjusting the draw distance, the level of detail and off-screen streaming while you play, instead of leaving them at one fixed setting.
 
 [Описание на русском](README.ru.md)
 
-**Early test version.** 1.5 has not been run in the real game yet, see [What has been tested](#what-has-been-tested).
+**Early test version.** 1.6 has not been run in the real game yet, see [What has been tested](#what-has-been-tested).
 
 **Download:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-12GB.zip)
 
@@ -18,12 +18,25 @@ The mod watches two things: the frame time and the card memory.
 
 ### Draw distance follows the frame time
 
-Once a second the mod takes the average frame time from the game's own clock.
+Twice a second the mod works out the real average frame time from a counter the game updates every frame.
 
-- Frames late for two seconds: small far objects go first, then the distance gets shorter. The later the frames, the bigger the step.
+- Frames late for one second: the mod gives up one step or several. The later the frames, the more steps at once.
 - Frames on time for ten seconds: the distance grows back in small steps, up to 100 %, the distance of the console. To grow past the distance VODKA had set, the card must also have memory to spare.
 - If a step up made frames late, the next attempt waits longer, up to 160 seconds. This keeps the picture from pulsing.
+- A single hitch does not restart the count, it only sets it back a little.
 - Nothing changes in menus or while the world loads.
+
+What is hardest to notice goes first:
+
+| Steps | What changes |
+|---|---|
+| 0 | Everything as on the console |
+| 1–6 | Detailed models give way to simple ones sooner (100 → 70 %), far cars lose small detail, the smallest far objects disappear. Large objects stay |
+| 7–14 | The distance itself: 100 → 68 % |
+| 15–20 | Distance 68 → 50 %, while detail nearby comes back a little |
+| 21–22 | More small objects disappear |
+
+The limit of the profile (`min`) can stop the mod earlier.
 
 ### Models out of view give way first
 
@@ -33,7 +46,7 @@ VODKA has its own protection, which thins textures *in view*. The mod steps in e
 
 ### What it changes
 
-Four numbers in the game's memory: the object distance scale, the small-object size and two loading thresholds. It does not change the game's code, the game's files or VODKA's files. At start it compares the game's code at every place it relies on. On a different build it does nothing.
+Seven numbers in the game's memory: the distance scale, the distance of detailed models, the distance of single props, the detail of cars, the small-object size and two loading thresholds. It does not change the game's code, the game's files or VODKA's files. At start it compares the game's code at every place it relies on. On a different build it does nothing.
 
 ## Which package to take
 
@@ -60,6 +73,7 @@ To remove the mod, delete `VIPoolLimit.dll`. To pause it while playing, set `aut
 |---|---|
 | `[card] gb` | Profile: 6, 8 or 12. 0 = by the memory of the card |
 | `[distance] min`, `max` | Limits in percent. `min = 0` takes the limit of the profile |
+| `[distance] detail` | 1 = adjust the level of detail too. 0 = only the distance and small objects, as in 1.5 |
 | `[distance] fps` | Frame rate to hold, not counting generated frames. 0 = the cap set in VODKA |
 | `[offscreen] prop_range`, `hd_range` | Fixed ranges, used when `auto = 0` |
 
@@ -69,9 +83,10 @@ If far objects appear too visibly, raise `min`. If the mod aims for the wrong fr
 
 Please read this before expecting a number.
 
-- **In the game:** version 1.4 on one PC, an RTX 3060 Laptop with 6 GB, Series S profile, cap 30. It runs, follows the frame time and trims models out of view as described. **How many frames it adds is not known yet.** The sessions so far also differed in frame generation, DLSS mode and route, so they cannot be compared: in scenes of 6500 to 8000 draw calls the median was 29.2 fps without frame generation, and 24.2 with DLSS frame generation 2x and DLSS Balanced, where the card was 300 to 600 MB over its memory budget.
+- **Version 1.6** has only been tested against a fake game (see `tests`), not in the real one.
+- **Version 1.5 in the game:** ten minutes on one PC, an RTX 3060 Laptop with 6 GB, Series S profile, DLSS Performance, cap 30, frame generation 2x. Median of real frames: 30.0 fps below 3500 draw calls, 29.5 at 3500 to 5000, 27.3 at 5000 to 6500. Memory stayed within the budget. One fault was found: the distance fell to 50 % within 20 seconds and never came back, even when frames were on time for almost a minute. The game clock 1.5 looked at counts no frame as shorter than the cap, so uneven frames seemed late to it. 1.6 measures the frame time differently.
+- **How many frames the mod adds is not known.** That takes two runs of the same route, with the mod and without it, and nobody has done them yet.
 - **Frame generation needs memory too**, roughly 250 MB on that card. On 6 GB it leaves little for the mod to work with.
-- **Version 1.5** adds the card profiles and has only been tested against a fake game (see `tests`), not in the real one.
 - **The 8 GB and 12 GB profiles have not been tried on real cards.** Their limits are estimates. Logs from such cards are welcome in the issues.
 
 An earlier version put a hard limit on the streaming pool, hence the name. It made things worse: the game was refused memory millions of times and stuttered more. That part is gone.

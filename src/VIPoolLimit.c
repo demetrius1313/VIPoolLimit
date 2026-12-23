@@ -1,5 +1,5 @@
-// VIPoolLimit: adaptive draw distance and off-screen streaming for GTA VI 1.0.2.1 under VODKA.
-// Changes four numbers in the game's memory and no code. No game or VODKA file is touched. Remove the DLL to undo.
+// VIPoolLimit: adaptive draw distance, detail and off-screen streaming for GTA VI 1.0.2.1 under VODKA.
+// Changes seven numbers in the game's memory and no code. No game or VODKA file is touched. Remove the DLL to undo.
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #define INITGUID
@@ -25,13 +25,28 @@
 #define RVA_SCMP2 0x0096CBB
 #define RVA_LOD    0xA15E200   // float: object distance scale, 1 = the console's
 #define RVA_CULL   0x684984C   // float: size under which small objects are dropped, 1 = the console's
+#define RVA_DETAIL 0xA15E0AC   // float: distance scale of detailed models (level 0 of the game's seven), 1 = the console's
+#define RVA_PROPS  0xA15E0C0   // float: the same of single props (level 5)
+#define RVA_CARS   0x8FE0850   // float: added to 1 in the detail distance of vehicles, 0 = the console's
 #define RVA_CLOCK  0xA958380   // {uint32 ms, uint32 frames} of the clock that never pauses or slows down
+                               // Only its frames are used: its ms counts no frame as shorter than the cap, so
+                               // uneven but punctual frames look late in it.
+#define RVA_TICK   0x7446270   // int64: performance counter at the last frame
+#define RVA_PERIOD 0x9E4F5C0   // float: length of one count of it, s
 #define RVA_PLAY   0xABBEF40   // the same of the clock that stops in menus
-static const struct { DWORD rva; BYTE b[8]; } DSIG[] = {
+typedef struct { DWORD rva; BYTE b[8]; } Sig;
+static const Sig DSIG[] = {
     {0x045F476, {0xC5, 0xFA, 0x10, 0x05, 0x82, 0xED, 0xCF, 0x09}},   // vmovss xmm0, [lod]
     {0x01DA513, {0xC5, 0xFA, 0x10, 0x05, 0x31, 0xF3, 0x66, 0x06}},   // vmovss xmm0, [cull]
     {0x22268C9, {0x48, 0x8D, 0x0D, 0xB0, 0x1A, 0x73, 0x08, 0xC5}},   // lea rcx, [clock]
     {0x2226741, {0x48, 0x8D, 0x0D, 0xF8, 0x87, 0x99, 0x08, 0xC5}},   // lea rcx, [play]
+    {0x22266BD, {0x48, 0x8B, 0x0D, 0xAC, 0xFB, 0x21, 0x05, 0x48}},   // mov rcx, [tick]
+    {0x22266D4, {0xC5, 0xFA, 0x59, 0x3D, 0xE4, 0x8E, 0xC2, 0x07}},   // vmulss xmm7, xmm0, [period]
+};
+static const Sig ESIG[] = {   // without these only distance and small objects are used
+    {0x3E57551, {0xC5, 0xF8, 0x10, 0x0D, 0x53, 0x6B, 0x30, 0x06}},   // vmovups xmm?, [detail]
+    {0x3E575E8, {0xC5, 0xFB, 0x10, 0x0D, 0xCC, 0x6A, 0x30, 0x06}},   // vmovsd xmm?, [detail + 16], the second half is [props]
+    {0x551879A, {0xC5, 0xFA, 0x10, 0x05, 0xAE, 0x80, 0xAC, 0x03}},   // vmovss xmm0, [cars]
 };
 static const BYTE SCMP[] = {0xC5, 0xFA, 0x10, 0x8C, 0x81, 0xE4, 0x00, 0x02, 0x00};
 static const BYTE SSTEP[] = {0xC5, 0xFA, 0x10, 0x25, 0xE2, 0x37, 0x62, 0x04};
@@ -124,12 +139,13 @@ static void held_drop(Held *h) { if (h->on && *h->at == h->ours) *h->at = h->the
 static DWORD WINAPI work(LPVOID unused) {
     (void)unused;
     DeleteFileW(logpath);
-    say("VIPoolLimit 1.5 loaded, waiting for the game");
+    say("VIPoolLimit 1.6 loaded, waiting for the game");
     BYTE *g = NULL;
     for (int i = 0; i < 6000 && !g; i++) { g = find_game(); if (!g) Sleep(100); }
     if (!g) { say("game image not found, nothing changed"); return 0; }
     // The mod's name up to 1.4. Two copies would fight over the same numbers.
-    if (GetModuleHandleW(L"GtaPoolLimit.dll")) { say("the old GtaPoolLimit.dll is loaded too: delete it from mods. Nothing changed"); return 0; }
+    HMODULE old = GetModuleHandleW(L"GtaPoolLimit.dll");
+    if (old && !GetProcAddress(old, "Retired")) { say("the old GtaPoolLimit.dll is loaded too: delete it from mods. Nothing changed"); return 0; }
 
     BYTE a[7], b[7];
     if (!read_mem(g + RVA_CMP1, a, 7) || !read_mem(g + RVA_CMP2, b, 7) || memcmp(a, CMP1, 7) || memcmp(b, CMP2, 7)) {
@@ -150,10 +166,13 @@ static DWORD WINAPI work(LPVOID unused) {
     const Card *k = card_for(0, vmb); int kset = -1;
     if (!vram) say("card memory cannot be read, automatic range is off");
     int dyn_ok = 1, dyn_on = 0, live = 0;
-    for (int i = 0; i < 4; i++) { BYTE x[8]; if (!read_mem(g + DSIG[i].rva, x, 8) || memcmp(x, DSIG[i].b, 8)) { dyn_ok = 0; say("draw distance code %d differs, automatic distance is off", i); } }
-    Held lod = {(float *)(g + RVA_LOD)}, cull = {(float *)(g + RVA_CULL)};
+    for (int i = 0; i < 6; i++) { BYTE x[8]; if (!read_mem(g + DSIG[i].rva, x, 8) || memcmp(x, DSIG[i].b, 8)) { dyn_ok = 0; say("draw distance code %d differs, automatic distance is off", i); } }
+    int extra_ok = dyn_ok, extra = 0;
+    for (int i = 0; i < 3 && extra_ok; i++) { BYTE x[8]; if (!read_mem(g + ESIG[i].rva, x, 8) || memcmp(x, ESIG[i].b, 8)) { extra_ok = 0; say("detail code %d differs, only distance is adjusted", i); } }
+    Held lod = {(float *)(g + RVA_LOD)}, cull = {(float *)(g + RVA_CULL)}, more[3] = {{(float *)(g + RVA_DETAIL)}, {(float *)(g + RVA_PROPS)}, {(float *)(g + RVA_CARS)}};
     volatile uint64_t *clock = (uint64_t *)(g + RVA_CLOCK), *play = (uint64_t *)(g + RVA_PLAY);
-    Dyn dyn = {0}; uint64_t c0 = 0, p0 = 0; int m0 = 0; unsigned best = 0, worst = 0, fps = 0;
+    volatile int64_t *tickat = (int64_t *)(g + RVA_TICK); volatile float *period = (float *)(g + RVA_PERIOD);
+    Dyn dyn = {0}; uint64_t c0 = 0, p0 = 0; int64_t t0 = 0; int m0 = 0; unsigned best = 0, worst = 0, fps = 0;
     int tick = 0; uint64_t peak = 0;
     for (;; tick++) {
         if (tick % 40 == 0) {
@@ -174,10 +193,12 @@ static DWORD WINAPI work(LPVOID unused) {
             if (!df) { float st = step_ok ? *step : 0; df = st > 0.004f && st < 0.06f ? (unsigned)(1 / st + 0.5f) : 30; }   // the cap set in VODKA
             if (!dw) dw = k->min;
             if (db > 150) db = 150; if (db < 50) db = 50; if (dw < 50) dw = 50; if (dw > db) dw = db; if (df < 20) df = 20; if (df > 120) df = 120;
-            if ((int)dn != dyn_on || (dn && (db != best || dw != worst || df != fps))) {
-                dyn_on = dn; best = db; worst = dw; fps = df; live = 0;
+            int de = dn && extra_ok && GetPrivateProfileIntW(L"distance", L"detail", 1, ini);
+            if ((int)dn != dyn_on || (dn && (db != best || dw != worst || df != fps || de != extra))) {
+                dyn_on = dn; best = db; worst = dw; fps = df; extra = de; live = 0;
                 if (!dn) { held_drop(&lod); held_drop(&cull); }
-                say(dn ? "automatic distance on: %u to %u %%, %u fps" : "automatic distance off", worst, best, fps);
+                if (!de) for (int i = 0; i < 3; i++) held_drop(&more[i]);
+                say(dn ? "automatic distance on: %u to %u %%, %u fps, detail %s" : "automatic distance off", worst, best, fps, de ? "on" : "off");
             }
         }
         if (vram && tick % 10 == 5 && vram_read(&vu, &vb) && autos) {
@@ -187,29 +208,33 @@ static DWORD WINAPI work(LPVOID unused) {
                 say("card %d of %d MB: level %d -> %d, props %u, hd %u", vu, vb, was, now, rp, rh);
             }
         }
-        if (dyn_on && live && lod.on) { held_set(&lod, lod.ours); held_set(&cull, cull.ours); }
-        if (dyn_on && tick % 20 == 10) {
-            uint64_t c1 = *clock, p1 = *play;
-            unsigned ms = (unsigned)c1 - (unsigned)c0, n = (unsigned)(c1 >> 32) - (unsigned)(c0 >> 32), played = (unsigned)(p1 >> 32) - (unsigned)(p0 >> 32);
-            int seen = c0 != 0; c0 = c1; p0 = p1;
-            if (seen && n >= 5 && n < 1000 && played * 2 >= n) {   // not in a menu, not loading
+        if (dyn_on && live && lod.on) { held_set(&lod, lod.ours); held_set(&cull, cull.ours); for (int i = 0; i < 3; i++) if (more[i].on) held_set(&more[i], more[i].ours); }
+        if (dyn_on && tick % 10 == 0) {
+            uint64_t c1, p1; int64_t t1;
+            for (int i = 0; i < 8; i++) { c1 = *clock; p1 = *play; t1 = *tickat; if (c1 == *clock && t1 == *tickat) break; }   // all of one frame
+            float ms = (float)((double)(t1 - t0) * *period * 1000); unsigned n = (unsigned)(c1 >> 32) - (unsigned)(c0 >> 32), played = (unsigned)(p1 >> 32) - (unsigned)(p0 >> 32);
+            int seen = t0 != 0; c0 = c1; p0 = p1; t0 = t1;
+            if (seen && n >= 3 && n < 1000 && played * 2 >= n) {   // not in a menu, not loading
                 float now = *lod.at;
                 m0 = *used > 1200 * MB ? m0 + 1 : 0;                // the pool is nearly empty while the world loads
-                if (!live && m0 >= 10 && now > 0.1f && now < 4) {   // 10 s of play: VODKA has set its own distance by now
-                    live = 1; dyn_init(&dyn, dyn_from_lod(lod.on ? lod.theirs : now), dyn_from_lod(best / 100.f), worst <= 50 ? DYN_LAST : dyn_from_lod(worst / 100.f), 1000.f / fps);
-                    say("distance %.0f %%, small objects %.2f: taking over", now * 100, *cull.at);
+                if (!live && m0 >= 20 && now > 0.1f && now < 4) {   // 10 s of play: VODKA has set its own distance by now
+                    live = 1; dyn_init(&dyn, lod.on ? lod.theirs : now, step_max(best / 100.f), step_min(worst / 100.f), 1000.f / fps);
+                    say("distance %.0f %%, small objects %.2f: taking over at step %d of %d..%d", now * 100, *cull.at, dyn.i, dyn.best, dyn.worst);
                 }
                 if (live) {
-                    int was = dyn.i, si = dyn_tick(&dyn, (float)ms / n, vb > 0 ? vb - vu : 0, k->rise, trim.level == LEVELS - 1);
-                    held_set(&lod, dyn_lod(si)); held_set(&cull, dyn_cull(si));
-                    if (si != was) say("frame %.1f ms, card %d of %d MB: distance %.0f -> %.0f %%, small objects %.2f", (float)ms / n, vu, vb, dyn_lod(was) * 100, dyn_lod(si) * 100, dyn_cull(si));
+                    int was = dyn.i, si = dyn_tick(&dyn, ms / n, vb > 0 ? vb - vu : 0, k->rise, trim.level == LEVELS - 1);
+                    Look l = look_at(si);
+                    if (!extra) { l.dist *= l.detail; if (l.dist < 0.5f) l.dist = 0.5f; }   // one knob for both
+                    held_set(&lod, l.dist); held_set(&cull, l.small);
+                    if (extra) { held_set(&more[0], l.detail); held_set(&more[1], l.props); held_set(&more[2], l.cars); }
+                    if (si != was) say("frame %.1f ms, card %d of %d MB: step %d -> %d, distance %.0f, detail %.0f, props %.0f %%, small %.2f, cars %.2f", ms / n, vu, vb, was, si, l.dist * 100, l.detail * 100, l.props * 100, l.small, l.cars);
                 }
             }
         }
         uint64_t u = *used;
         if (score_ok) { hold_score(&score[5], want_prop, &ours_prop); hold_score(&score[0], want_hd, &ours_hd); }
         if (u > peak) peak = u;
-        if (tick % 1200 == 1199) say("pool %llu MB, peak %llu MB, card %d of %d MB, level %d, distance %.0f %%", u / MB, peak / MB, vu, vb, trim.level, *lod.at * 100);
+        if (tick % 1200 == 1199) say("pool %llu MB, peak %llu MB, card %d of %d MB, level %d, step %d", u / MB, peak / MB, vu, vb, trim.level, dyn.i);
         Sleep(50);
     }
 }
