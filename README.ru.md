@@ -6,7 +6,7 @@
 
 **Ранняя тестовая версия.** 1.6 в настоящей игре ещё не запускалась, подробнее в разделе [Что проверено](#что-проверено).
 
-**Скачать:** [6 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-6GB.zip) · [8 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-8GB.zip) · [12 ГБ и больше](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-12GB.zip)
+**Опубликованная версия 1.5:** [6 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-6GB.zip) · [8 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-8GB.zip) · [12 ГБ и больше](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.5/VIPoolLimit-1.5-12GB.zip)
 
 ## В чём проблема
 
