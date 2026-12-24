@@ -1,5 +1,5 @@
 // A fake game that runs the real DLL (built with -DFAKE_VRAM): its frame time depends on the distance the mod sets.
-// fake_game <card MB> <gb in the ini> <fps cap> <pool limit MB> [bad | nodetail | slow]
+// fake_game <card MB> <gb in the ini> <fps cap> <pool limit MB> [bad | nodetail | slow | full | trial]
 #include <windows.h>
 #include <math.h>
 #include <stdio.h>
@@ -24,7 +24,7 @@ static DWORD WINAPI game(LPVOID u) {
 static void vr(int spare) { FILE *f = fopen("vram.txt", "w"); fprintf(f, "%d %d", budget - spare, budget); fclose(f); }
 static void check(const char *what, int ok) { printf("  %-4s %-44s dist %.2f detail %.2f props %.2f small %.2f cars %.2f minor %.2f %.2f | off-screen %.4f %.4f\n", ok ? "ok" : "FAIL", what, *lod, *hd, *props, *cull, *cars, minor[0], minor[12], sc[5], sc[0]); fflush(stdout); fails += !ok; }
 int main(int c, char **v) {
-    int mb = atoi(v[1]), gb = atoi(v[2]), fps = atoi(v[3]), pool = atoi(v[4]), bad = c > 5 && !strcmp(v[5], "bad"), slow = c > 5 && !strcmp(v[5], "slow"), nodetail = c > 5 && !bad && !slow; char s[16];
+    int mb = atoi(v[1]), gb = atoi(v[2]), fps = atoi(v[3]), pool = atoi(v[4]), bad = c > 5 && !strcmp(v[5], "bad"), slow = c > 5 && !strcmp(v[5], "slow"), full = c > 5 && !strcmp(v[5], "full"), trial = c > 5 && !strcmp(v[5], "trial"), nodetail = c > 5 && !strcmp(v[5], "nodetail"); char s[16];
     int prof = gb ? gb : mb >= 11000 ? 12 : mb >= 7500 ? 8 : 6; float floor_ = prof == 6 ? .5f : prof == 8 ? .65f : .8f, tightest = prof == 6 ? 50 : prof == 8 ? 75 : 100;
     cap = 1000.f / fps; unit = slow ? 33.333f : cap; budget = mb - 850; vr(2500);
     FILE *f = fopen("card.txt", "w"); fprintf(f, "%d", mb); fclose(f); sprintf(s, "%d", gb); WritePrivateProfileStringA("card", "gb", s, ".\\VIPoolLimit.ini");
@@ -44,6 +44,20 @@ int main(int c, char **v) {
     check("loading: distance is left alone", *lod == 0.8f);
     if (bad) { check("other build: nothing is touched", *lod == 0.8f && sc[5] == 0); run = 0; return fails; }
     { static const float S[14] = {.3f, .6f, .4f, .4f, .4f, .8f, 1, .7f, .5f, .5f, .4f, .4f, .7f, 1}; memcpy((void *)minor, S, sizeof S); }
+    if (full) {                                                            // the 1.6.1 session: a heavy start, then an even 30 with a full card
+        vr(10); *u = 2500 * M; fixed_ = 40; Sleep(25000); check("full card, heavy: shortest distance", *lod < floor_ + .001f);
+        fixed_ = 10; load = 15; Sleep(110000); check("full card, light: back to VODKA's distance, not past it", fabsf(*lod * *hd - .8f) < .02f);
+        run = 0; return fails;
+    }
+    if (trial) {
+        *u = 2500 * M; fixed_ = 25; load = 30; Sleep(25000); float w = *lod; WritePrivateProfileStringA("distance", "test", "1", ".\\VIPoolLimit.ini");
+        float want[3] = {55, 25 + 30 * (.30f + .30f * .64f + .12f * .64f + .13f + .10f / 1.25f + .05f), 0};
+        { float l = .5f, h = .4f; want[2] = 25 + 30 * (.30f + .30f * h * h + .12f * l * l + .13f * .6f + .10f / 3 + .05f * .7f); }
+        Sleep(12000); check("measuring: the console's picture first", *lod == 1 && *hd == 1 && minor[0] == .3f); Sleep(12000); check("then VODKA's own", *lod == .8f && *hd == 1 && *cull == 1.25f);
+        Sleep(12000); check("then the shortest", *lod == .5f && *hd < .81f); Sleep(118000); check("done: the distance goes on as before", fabsf(*lod - w) < .01f);
+        FILE *f = fopen("VIPoolLimit.log", "r"); char q[400]; int k = 0; while (f && fgets(q, 400, f)) { char *p = strstr(q, "test result:"); float ms; if (p && k < 3 && sscanf(p + 28, "%f", &ms) == 1) { printf("  wanted %.1f, measured %.1f ms\n", want[k], ms); if (fabsf(ms - want[k]) > 1) fails++; k++; } }
+        check("three results in the log", k == 3); run = 0; return fails;
+    }
     fixed_ = slow ? 16 : 10; load = 15; *u = 2500 * M; Sleep(60000);
     check("light scene: detail grows", *lod * (nodetail ? 1 : *hd) > 0.86f && *lod <= 1.001f);
     if (slow) check("cap out of reach: full picture at 30 instead", *lod == 1 && *hd == 1 && minor[0] == .3f && minor[12] == .7f);

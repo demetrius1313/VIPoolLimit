@@ -13,6 +13,7 @@
 #define MB (1024ull * 1024ull)
 #include "vram.h"
 #include "dyn.h"
+#include "trial.h"
 
 #define RVA_TOTAL 0x9C3E060    // streaming pool: its limit and what is in use, bytes. Only read.
 #define RVA_USED  0x98D26D8
@@ -144,10 +145,17 @@ static void held_set(Held *h, float v) {
 }
 static void held_drop(Held *h) { if (h->on && *h->at == h->ours) *h->at = h->theirs; h->on = 0; }
 
+// Ctrl+F11 while the game has the keyboard.
+static int key_hit(void) {
+    static int was; DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    int now = pid == GetCurrentProcessId() && (GetAsyncKeyState(VK_CONTROL) & 0x8000) && (GetAsyncKeyState(VK_F11) & 0x8000), hit = now && !was;
+    was = now; return hit;
+}
+
 static DWORD WINAPI work(LPVOID unused) {
     (void)unused;
     DeleteFileW(logpath);
-    say("VIPoolLimit 1.6.1 loaded, waiting for the game");
+    say("VIPoolLimit 1.6.2 loaded, waiting for the game");
     BYTE *g = NULL;
     for (int i = 0; i < 6000 && !g; i++) { g = find_game(); if (!g) Sleep(100); }
     if (!g) { say("game image not found, nothing changed"); return 0; }
@@ -184,6 +192,7 @@ static DWORD WINAPI work(LPVOID unused) {
     volatile uint64_t *clock = (uint64_t *)(g + RVA_CLOCK), *play = (uint64_t *)(g + RVA_PLAY);
     volatile int64_t *tickat = (int64_t *)(g + RVA_TICK); volatile float *period = (float *)(g + RVA_PERIOD);
     Dyn dyn = {0}; uint64_t c0 = 0, p0 = 0; int64_t t0 = 0; int m0 = 0; unsigned best = 0, worst = 0, fps = 0; float sum = 0; int goal = 1;
+    Trial trial = {0}; int asked = 0, ask = 0, frames = 0; float spent = 0; static const char *KIND[T_KINDS] = {"console 100 %", "as VODKA is set", "shortest"};
     int tick = 0; uint64_t peak = 0;
     for (;; tick++) {
         if (tick % 40 == 0) {
@@ -205,15 +214,17 @@ static DWORD WINAPI work(LPVOID unused) {
             if (!df) { float st = step_ok ? *step : 0; df = st > 0.004f && st < 0.06f ? (unsigned)(1 / st + 0.5f) : 30; }   // the cap set in VODKA
             if (!dw) dw = k->min;
             if (db > 150) db = 150; if (db < 50) db = 50; if (dw < 50) dw = 50; if (dw > db) dw = db; if (df < 20) df = 20; if (df > 120) df = 120;
+            int nt = GetPrivateProfileIntW(L"distance", L"test", 0, ini) != 0; if (nt && !ask) asked = 1; ask = nt;
             int de = dn && extra_ok && GetPrivateProfileIntW(L"distance", L"detail", 1, ini);
             if ((int)dn != dyn_on || (dn && (db != best || dw != worst || df != fps || dg != goal || de != extra))) {
-                dyn_on = dn; best = db; worst = dw; fps = df; goal = dg; extra = de; live = m0 = 0; sum = 0;
+                dyn_on = dn; best = db; worst = dw; fps = df; goal = dg; extra = de; live = m0 = 0; sum = 0; trial.on = 0;
                 if (!dn) { held_drop(&lod); held_drop(&cull); }
                 if (!de) { for (int i = 0; i < 3; i++) held_drop(&more[i]); for (int j = 0; j < 14; j++) held_drop(&minor[j]); }
                 say(dn ? "automatic distance on: %u to %u %%, %u fps, detail %s" : "automatic distance off", worst, best, fps, de ? "on" : "off");
             }
         }
-        if (vram && tick % 10 == 5 && vram_read(&vu, &vb) && autos) {
+        if (key_hit()) asked = 1;
+        if (vram && tick % 10 == 5 && vram_read(&vu, &vb) && autos && !trial.on) {
             int was = trim.level, now = trim_tick(&trim, k, vu, vb);
             if (now != was) {
                 rp = k->prop[now]; rh = k->hd[now]; want_prop = score_for(rp); want_hd = score_for(rh);
@@ -238,10 +249,22 @@ static DWORD WINAPI work(LPVOID unused) {
                     live = 1; dyn_init(&dyn, lod.on ? lod.theirs : now, step_max(best / 100.f), step_min(worst / 100.f), 1000.f / fps, sum / m0, goal);
                     say("distance %.0f %%, small objects %.2f: taking over at step %d of %d..%d. Frames take %.1f ms, holding %.0f fps", now * 100, *cull.at, dyn.i, dyn.best, dyn.worst, sum / m0, 1000 / dyn.target);
                 }
+                if (live) { frames += n; spent += ms; }
+                if (live && asked && !trial.on) { trial_start(&trial); asked = 0; Beep(880, 120); say("test: stay where you are for %d s. Three distances in turn", T_STAGES * (T_SETTLE + T_MEASURE) / 2); }
+                if (live && trial.on) {
+                    int kind = trial_kind(&trial), stage = trial.stage, end = trial_tick(&trial, ms / n, dyn.target, vb - vu);
+                    if (end) say("test %d of %d: %s, %.1f ms, %.0f MB left", stage + 1, T_STAGES, KIND[kind], trial.n[stage] ? trial.sum[stage] / trial.n[stage] : 0, trial.n[stage] ? trial.left[stage] / trial.n[stage] : 0);
+                    if (end == 2) {
+                        Cost c[T_KINDS]; for (int i = 0; i < T_KINDS; i++) { c[i] = trial_cost(&trial, i); say("test result: %-15s %.1f ms = %.1f fps, stages differ by %.1f ms, %d %% of the time at the cap, %.0f MB left", KIND[i], c[i].ms, 1000 / c[i].ms, c[i].spread, c[i].held, c[i].left); }
+                        if (c[T_CONSOLE].held > 60) say("test: even the console's distance keeps up here. Repeat it in a heavier place");
+                        Beep(660, 120); Beep(880, 200); dyn.slow = dyn.good = dyn.falling = 0; dyn.rest = 6;
+                    }
+                }
                 if (live) {
-                    float aim = dyn.target; int was = dyn.i, si = dyn_tick(&dyn, ms / n, vb > 0 ? vb - vu : 0, k->rise, trim.level == LEVELS - 1);
-                    Look l = look_at(si);
+                    float aim = dyn.target; int was = dyn.i, si = trial.on ? dyn.i : dyn_tick(&dyn, ms / n, vb > 0 ? vb - vu : 0, k->rise, trim.level == LEVELS - 1);
+                    Look l = look_at(!trial.on ? si : trial_kind(&trial) == T_SHORT ? dyn.worst : 0);
                     if (!extra) { l.dist *= l.detail; if (l.dist < 0.5f) l.dist = 0.5f; }   // one knob for both
+                    if (trial.on && trial_kind(&trial) == T_VODKA) { l.dist = lod.theirs; l.small = cull.theirs; }
                     held_set(&lod, l.dist); held_set(&cull, l.small);
                     if (extra) { held_set(&more[0], l.detail); held_set(&more[1], l.props); held_set(&more[2], l.cars); if (minor_ok) for (int j = 0; j < 14; j++) held_set(&minor[j], minor_at(j, base[j], l.minor)); }
                     if (dyn.target != aim) say("holding %.0f fps now (cap %u)", 1000 / dyn.target, fps);
@@ -252,7 +275,7 @@ static DWORD WINAPI work(LPVOID unused) {
         uint64_t u = *used;
         if (score_ok) { hold_score(&score[5], want_prop, &ours_prop); hold_score(&score[0], want_hd, &ours_hd); }
         if (u > peak) peak = u;
-        if (tick % 1200 == 1199) say("pool %llu MB, peak %llu MB, card %d of %d MB, level %d, step %d", u / MB, peak / MB, vu, vb, trim.level, dyn.i);
+        if (tick % 1200 == 1199) { say("pool %llu MB, peak %llu MB, card %d of %d MB, level %d, step %d, %.1f fps", u / MB, peak / MB, vu, vb, trim.level, dyn.i, spent > 0 ? 1000.f * frames / spent : 0); frames = 0; spent = 0; }
         Sleep(50);
     }
 }

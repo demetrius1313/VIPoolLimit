@@ -82,12 +82,13 @@ static void dyn_down(Dyn *d, int n) {
     d->since_up = 1000; d->slow = d->good = 0; d->rest = 3; d->falling = 16;
 }
 // Twice a second. ms: average frame time of that half second. spare: card memory left, MB. rise: memory needed to go
-// past the starting step; back up to it, a third will do. mem_last: models out of view are trimmed as far as they go.
+// past the starting step. Back up to it only no shortage is needed: VODKA alone would be there with the same memory.
+// On a 6 GB card a third of rise was never left, and the distance stayed at its shortest on an even 30 fps. mem_last: models out of view are trimmed as far as they go.
 static int dyn_tick(Dyn *d, float ms, int spare, int rise, int mem_last) {
     if (ms <= 0 || ms > 150) return d->i;                     // loading or stopped
     float low = ms < d->last ? ms : d->last; d->last = ms;    // a lone hitch does not size the step
     if (d->since_up < 1000 && ++d->since_up == 30) { d->wait -= d->wait / 4; if (d->wait < 20) d->wait = 20; d->since_up = 1000; }
-    d->mem = spare < 0 && mem_last ? d->mem + 1 : 0;
+    d->mem = spare < -50 && mem_last ? d->mem + 1 : 0;
     if (d->falling > 0) d->falling--;
     if (d->retry) {
         d->stuck = d->i == d->worst && low > d->target * 1.025f ? d->stuck + 1 : 0;
@@ -108,7 +109,7 @@ static int dyn_tick(Dyn *d, float ms, int spare, int rise, int mem_last) {
         d->slow = 0; if (ms < d->target * 1.02f) d->good++; else if (d->good > 0) d->good -= ms > d->target * 1.025f ? 3 : 1;
         if (d->good < 0) d->good = 0;
         if (d->mem >= 10 && d->i < d->floor) { dyn_down(d, 1); d->mem = 0; d->rest = 8; d->falling = 0; }
-        else if (!d->falling && d->good >= (d->i > d->failed + 3 ? 20 : d->wait) && spare >= (d->i > d->start ? rise / 3 : rise) && d->i > d->best) { d->i -= d->i > d->start && d->i > d->failed + 6 && d->i > d->best + 1 ? 2 : 1; d->good = 0; d->since_up = 0; }
+        else if (!d->falling && d->good >= (d->i > d->failed + 3 ? 20 : d->wait) && spare >= (d->i > d->start ? 0 : rise) && d->i > d->best) { d->i -= d->i > d->start && d->i > d->failed + 6 && d->i > d->best + 1 ? 2 : 1; d->good = 0; d->since_up = 0; }
     }
     return d->i;
 }

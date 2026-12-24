@@ -8,6 +8,6 @@ rm -f dist/bin/*.lib dist/bin/*.pdb
 for g in 6 8 12; do
   d=dist/tmp/mods; rm -rf dist/tmp; mkdir -p $d
   cp dist/bin/VIPoolLimit.dll $d/; cp config/VIPoolLimit-${g}GB.ini $d/VIPoolLimit.ini; cp README.md README.ru.md LICENSE dist/tmp/
-  (cd dist/tmp && zip -q -X -r ../VIPoolLimit-1.6.1-${g}GB.zip .)
+  (cd dist/tmp && zip -q -X -r ../VIPoolLimit-1.6.2-${g}GB.zip .)
 done
 rm -rf dist/tmp; ls -l dist dist/bin

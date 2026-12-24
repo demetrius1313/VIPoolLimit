@@ -1,6 +1,7 @@
 // Tests of the decisions alone. cc -I../src test_logic.c -lm && ./a.out
 #include "vram.h"
 #include "dyn.h"
+#include "trial.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -61,7 +62,10 @@ int main(void) {
     dyn_init(&d, .6f, 0, DYN_LAST, t, t, 1); assert(d.i == 10 && d.floor == 16);
     for (int s = 0; s < 1200; s++) dyn_tick(&d, t, 200, 300, 0); assert(d.i == 10);      // not enough memory to grow
     d.i = 22; for (int s = 0; s < 1200; s++) dyn_tick(&d, t, 120, 300, 0); assert(d.i == 10);   // but enough to come back
-    d.i = 4; for (int s = 0; s < 1200; s++) dyn_tick(&d, t, -50, 300, 1); assert(d.i == 16);    // short memory gives it back, to VODKA's distance
+    // As in the 1.6.1 session: an even 30 fps, 10 MB left. The distance must come back to VODKA's, not past it.
+    d.i = 22; for (int s = 0; s < 1200; s++) dyn_tick(&d, t, 10, 450, 1); assert(d.i == 10);
+    d.i = 18; for (int s = 0; s < 1200; s++) dyn_tick(&d, t, -20, 450, 1); assert(d.i == 18);   // a little over the budget: holds
+    d.i = 4; for (int s = 0; s < 1200; s++) dyn_tick(&d, t, -80, 300, 1); assert(d.i == 16);    // short memory gives it back, to VODKA's distance
     // As in the first 1.6 session: a rise fails at step 7, a dense district takes it to 22, then the road is clear.
     dyn_init(&d, .6f, 0, DYN_LAST, t, t, 1); d.i = 7; d.since_up = 4; dyn_tick(&d, 36, 900, 450, 0); for (int s = 0; s < 40; s++) dyn_tick(&d, 36, 900, 450, 0); assert(d.i == 22 && d.wait >= 40 && d.failed == 7);
     { int s = 0; for (; d.i > 10 && s < 400; s++) dyn_tick(&d, s % 24 == 23 ? 36 : t, 200, 450, 0); printf("back from the shortest distance to VODKA's: %.0f s\n", s / 2.); assert(d.i == 10 && s < 200); }
@@ -89,6 +93,11 @@ int main(void) {
     for (int s = 0; s < 239; s++) dyn_tick(&d, 20, 3000, 700, 0); assert(d.target > 33);
     dyn_init(&d, .9f, 0, DYN_LAST, c120, 27.8f, 0); for (int s = 0; s < 1200; s++) dyn_tick(&d, 28, 3000, 700, 0); assert(d.i == DYN_LAST && d.target == c120);   // asked for in the ini: kept
     dyn_init(&d, .6f, 0, DYN_LAST, t, 40, 1); for (int s = 0; s < 1200; s++) dyn_tick(&d, 40, 900, 300, 0); assert(d.target == t && d.i == DYN_LAST);       // 30 is the least
+    // The measurement: finds a known cost in spite of noise, a slow drift and hitches.
+    { Trial r; trial_start(&r); int end = 0, s = 0; srand(7);
+      for (; end != 2 && s < 9999; s++) { static const float cost[3] = {44, 40, 37}; int k = trial_kind(&r); end = trial_tick(&r, cost[k] + s * 0.02f + (rand() % 100 - 50) * 0.04f + (r.t < 4 ? 20 : 0), t, 100 * k); }
+      Cost a = trial_cost(&r, 0), b = trial_cost(&r, 1), c = trial_cost(&r, 2); assert(s == T_STAGES * (T_SETTLE + T_MEASURE) && !r.on);
+      printf("measured %.1f and %.1f ms instead of 4 and 3\n", a.ms - b.ms, b.ms - c.ms); assert(fabsf(a.ms - b.ms - 4) < .6f && fabsf(b.ms - c.ms - 3) < .6f && fabsf(b.left - 100) < .1f && a.held == 0); }
     drive(&CARDS[0], 30, .6f); drive(&CARDS[1], 30, .75f); drive(&CARDS[1], 60, .75f); drive(&CARDS[2], 60, 1);
     puts("logic ok"); return 0;
 }
