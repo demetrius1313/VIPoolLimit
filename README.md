@@ -22,7 +22,7 @@ Twice a second the mod works out the real average frame time from a counter the 
 
 - Frames late for one second: the mod gives up one step or several. The later the frames, the more steps at once.
 - Frames on time for ten seconds: the distance grows back in small steps, up to 100 %, the distance of the console. To grow past the distance VODKA had set, the card must also have memory to spare.
-- If a step up made frames late, the next attempt waits longer, up to 160 seconds. This keeps the picture from pulsing.
+- If a step up made frames late, the next attempt waits longer, up to 160 seconds, or 20 below VODKA's setting. This keeps the picture from pulsing.
 - When the cap set in VODKA is out of reach (say 120 at a real 36), the mod holds 60, 40 or 30, whichever the card can do. Otherwise it would cut the picture for nothing.
 - A single hitch does not restart the count, it only sets it back a little.
 - Nothing changes in menus or while the world loads.

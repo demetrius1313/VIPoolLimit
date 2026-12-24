@@ -69,6 +69,8 @@ int main(void) {
     // As in the first 1.6 session: a rise fails at step 7, a dense district takes it to 22, then the road is clear.
     dyn_init(&d, .6f, 0, DYN_LAST, t, t, 1); d.i = 7; d.since_up = 4; dyn_tick(&d, 36, 900, 450, 0); for (int s = 0; s < 40; s++) dyn_tick(&d, 36, 900, 450, 0); assert(d.i == 22 && d.wait >= 40 && d.failed == 7);
     { int s = 0; for (; d.i > 10 && s < 400; s++) dyn_tick(&d, s % 24 == 23 ? 36 : t, 200, 450, 0); printf("back from the shortest distance to VODKA's: %.0f s\n", s / 2.); assert(d.i == 10 && s < 200); }
+    // Several failures in a heavy place, then the road is clear: no more than 20 s a step on the way back to VODKA's distance.
+    dyn_init(&d, .6f, 0, DYN_LAST, t, t, 1); d.i = 22; d.failed = 20; d.wait = 320; { int s = 0; for (; d.i > 10 && s < 9999; s++) dyn_tick(&d, t, 10, 450, 0); printf("the same after repeated failures: %.0f s\n", s / 2.); assert(s < 300); }
     d.wait = 20; { int s = 0; for (d.i = 0; s < 120 && scene(t, 14, 32, look_at(d.i)) > t * 1.025f; s++) dyn_tick(&d, scene(t, 14, 32, look_at(d.i)), 900, 300, 0); printf("into a dense district at full distance: on time after %.1f s, step %d\n", s / 2., d.i); assert(s < 24); }
     for (int s = 0; s < 120; s++) dyn_tick(&d, 60, 900, 300, 0); assert(d.i == 22);
     for (int s = 0; s < 120; s++) dyn_tick(&d, 400, 900, 300, 0); assert(d.i == 22);     // loading: nothing moves
