@@ -43,7 +43,7 @@ The limit of the profile (`min`) can stop the mod earlier.
 
 The game scores every model before loading it: about 1 to 2 when it is out of view, 6 to 8 when it is in view. When card memory runs short, the mod raises the score a model needs, so far models *behind the camera* are no longer kept. Models in view score well above the threshold and are not affected. When memory frees up, the threshold goes back.
 
-VODKA has its own protection, which thins textures *in view*. The mod steps in earlier, so what you cannot see goes before what you can.
+VODKA has its own protection, which thins far textures *in view*. It starts before the mod does, with 550 to 600 MB left. The mod frees memory from what you cannot see, so that VODKA has to touch textures less often.
 
 ### What it changes
 
