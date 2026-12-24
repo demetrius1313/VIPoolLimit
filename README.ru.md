@@ -6,7 +6,7 @@
 
 **Ранняя тестовая версия.** 1.6.2 в настоящей игре ещё не запускалась, 1.6.1 шла там около 25 минут, подробнее в разделе [Что проверено](#что-проверено).
 
-**Скачать 1.6.2:** [6 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-6GB.zip) · [8 ГБ](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-8GB.zip) · [12 ГБ и больше](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-12GB.zip)
+**Скачать 1.6.2:** [6 ГБ](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-6GB.zip) · [8 ГБ](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-8GB.zip) · [12 ГБ и больше](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-12GB.zip)
 
 ## В чём проблема
 

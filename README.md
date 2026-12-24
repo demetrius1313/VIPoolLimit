@@ -6,7 +6,7 @@ A small mod for GTA VI 1.0.2.1 running under [VODKA](https://github.com/skuza-os
 
 **Early test version.** 1.6.2 has not been run in the real game yet, 1.6.1 has had about 25 minutes there, see [What has been tested](#what-has-been-tested).
 
-**Download 1.6.2:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.2/VIPoolLimit-1.6.2-12GB.zip)
+**Download 1.6.2:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/raw/main/download/VIPoolLimit-1.6.2-12GB.zip)
 
 ## The problem
 
