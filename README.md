@@ -4,9 +4,9 @@ A small mod for GTA VI 1.0.2.1 running under [VODKA](https://github.com/skuza-os
 
 [Описание на русском](README.ru.md)
 
-**Early test version.** 1.6 has had only nine minutes in the real game so far, on one PC, see [What has been tested](#what-has-been-tested).
+**Early test version.** 1.6.1 has not been run in the real game yet, 1.6 has had eleven minutes there, see [What has been tested](#what-has-been-tested).
 
-**Download 1.6:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6/VIPoolLimit-1.6-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6/VIPoolLimit-1.6-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6/VIPoolLimit-1.6-12GB.zip)
+**Download 1.6.1:** [6 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.1/VIPoolLimit-1.6.1-6GB.zip) · [8 GB](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.1/VIPoolLimit-1.6.1-8GB.zip) · [12 GB and more](https://github.com/demetrius1313/VIPoolLimit/releases/download/v1.6.1/VIPoolLimit-1.6.1-12GB.zip)
 
 ## The problem
 
@@ -84,11 +84,12 @@ If far objects appear too visibly, raise `min`. If the mod aims for the wrong fr
 
 Please read this before expecting a number.
 
-- **Version 1.6 in the game:** nine minutes of its first build, on an RTX 3060 Laptop with 6 GB (Series S profile, DLSS Performance, cap 30, frame generation 2x). Median of real frames: 29.6 fps at 3500 to 5000 draw calls and 29.3 at 5000 to 6500. 1.5 had 28.3 and 26.4 on the same PC over 21 minutes. The routes differed, so this is encouraging, not proof. The factors of less important objects, the goal for a cap out of reach and the faster recovery were added after that run and have only been tested against a fake game (see `tests`).
+- **Version 1.6 in the game:** eleven minutes of its first build, on an RTX 3060 Laptop with 6 GB (Series S profile, DLSS Performance, cap 30, frame generation 2x). Median of real frames: 29.7 fps at 3500 to 5000 draw calls and 29.3 at 5000 to 6500. 1.5 had 28.3 and 26.4 on the same PC over 21 minutes. The routes differed, so this is encouraging, not proof. The goal for a cap out of reach and the faster recovery were added after that run and have only been tested against a fake game (see `tests`).
+- **Less important objects did not work in 1.6.** The mod read their factors before the game had filled them in, saw zeros and changed nothing. 1.6.1 fixes this, tested against the fake game.
 - **RTX 4070 Super 12 GB, 1440p, cap 120:** version 1.5 lowered the distance from 90 to 70 % and frames came no faster (32.7 and 32.7 fps at 5000 to 6500 draw calls, frame generation 4x). There was memory to spare: at most 9.6 of 10.9 GB in use. So 1.6 stops at 80 % on 12 GB and no longer chases a cap out of reach.
 - **How many frames the mod adds is not known.** That takes two runs of the same route, with the mod and without it, and nobody has done them yet.
 - **Frame generation needs memory too**, roughly 250 MB on that card. On 6 GB it leaves little for the mod to work with.
-- **The 8 GB profile has not been tried on a real card.** Its limits lie between those measured on 6 and 12 GB. Logs from such cards are welcome in the issues.
+- **RTX 3070 Ti 8 GB, cap 60, version 1.5:** there is enough memory. At 1440p with frame generation 2x and textures at `full`, 700 to 900 MB of 7.2 GB were left, at 1080p about 2 GB. Median of real frames: 36 fps at 1080p Balanced with frame generation, 28 at 1440p Balanced with frame generation, 23 at 1440p Quality without it and with VODKA's distance at 100 %. The cap of 60 was out of reach, and 1.5 chased it for nothing. 1.6.1 has its memory limits for 8 GB adjusted to these numbers. The 1.6.1 profile itself has not been run on such a card yet.
 
 An earlier version put a hard limit on the streaming pool, hence the name. It made things worse: the game was refused memory millions of times and stuttered more. That part is gone.
 

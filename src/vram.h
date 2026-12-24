@@ -11,10 +11,11 @@ typedef struct {
 } Card;
 // 6 GB: from play on an RTX 3060 Laptop. With 330 MB or more left frames were on time, below 150 MB they were not.
 // 12 GB: from play on an RTX 4070 Super at 1440p. At most 9.6 of 10.9 GB were used, and 70 % distance was no faster than 90 %.
-// 8 GB: between the two, not measured.
+// 8 GB: from play on an RTX 3070 Ti at 1440p with frame generation and full textures. 700 to 900 MB of 7.2 GB were left,
+// so asking for 900 before letting go would have kept the trimming on for good.
 static const Card CARDS[] = {
     { 6, {200, 100,  75,  50}, {0, 200, 100,  60}, 250,  700, 450, 50},
-    { 8, {  0, 200, 100,  75}, {0,   0, 200, 100}, 300,  900, 550, 65},
+    { 8, {  0, 200, 100,  75}, {0,   0, 200, 100}, 300,  650, 500, 65},
     {12, {  0, 300, 200, 100}, {0,   0, 300, 200}, 400, 1200, 700, 80},
 };
 static const Card *card_for(unsigned gb, unsigned dedicated_mb) {

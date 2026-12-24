@@ -147,7 +147,7 @@ static void held_drop(Held *h) { if (h->on && *h->at == h->ours) *h->at = h->the
 static DWORD WINAPI work(LPVOID unused) {
     (void)unused;
     DeleteFileW(logpath);
-    say("VIPoolLimit 1.6 (build 2) loaded, waiting for the game");
+    say("VIPoolLimit 1.6.1 loaded, waiting for the game");
     BYTE *g = NULL;
     for (int i = 0; i < 6000 && !g; i++) { g = find_game(); if (!g) Sleep(100); }
     if (!g) { say("game image not found, nothing changed"); return 0; }
@@ -178,11 +178,9 @@ static DWORD WINAPI work(LPVOID unused) {
     int extra_ok = dyn_ok, extra = 0;
     for (int i = 0; i < 3 && extra_ok; i++) { BYTE x[8]; if (!read_mem(g + ESIG[i].rva, x, 8) || memcmp(x, ESIG[i].b, 8)) { extra_ok = 0; say("detail code %d differs, only distance is adjusted", i); } }
     Held lod = {(float *)(g + RVA_LOD)}, cull = {(float *)(g + RVA_CULL)}, more[3] = {{(float *)(g + RVA_DETAIL)}, {(float *)(g + RVA_PROPS)}, {(float *)(g + RVA_CARS)}};
-    int minor_ok = extra_ok; float base[14]; Held minor[14];
-    for (int i = 0; i < 5 && minor_ok; i++) { BYTE x[8]; if (!read_mem(g + MSIG[i].rva, x, 8) || memcmp(x, MSIG[i].b, 8)) minor_ok = 0; }
-    for (int j = 0; j < 14; j++) { minor[j] = (Held){(float *)(g + RVA_MINOR) + j}; base[j] = *minor[j].at; if (!(base[j] > 0.05f && base[j] < 1.01f)) minor_ok = 0; }
-    if (minor_ok) say("less important objects: factors %.2f %.2f and %.2f %.2f (Series S: 0.30 0.80 and 0.70 0.70)", base[0], base[5], base[7], base[12]);
-    else if (extra_ok) say("factors of less important objects differ, they are left alone");
+    int minor_code = extra_ok, minor_ok = 0; float base[14] = {0}; Held minor[14];
+    for (int i = 0; i < 5 && minor_code; i++) { BYTE x[8]; if (!read_mem(g + MSIG[i].rva, x, 8) || memcmp(x, MSIG[i].b, 8)) { minor_code = 0; say("code %d of less important objects differs, they are left alone", i); } }
+    for (int j = 0; j < 14; j++) minor[j] = (Held){(float *)(g + RVA_MINOR) + j};
     volatile uint64_t *clock = (uint64_t *)(g + RVA_CLOCK), *play = (uint64_t *)(g + RVA_PLAY);
     volatile int64_t *tickat = (int64_t *)(g + RVA_TICK); volatile float *period = (float *)(g + RVA_PERIOD);
     Dyn dyn = {0}; uint64_t c0 = 0, p0 = 0; int64_t t0 = 0; int m0 = 0; unsigned best = 0, worst = 0, fps = 0; float sum = 0; int goal = 1;
@@ -232,6 +230,11 @@ static DWORD WINAPI work(LPVOID unused) {
                 float now = *lod.at;
                 if (*used > 1200 * MB) { m0++; if (!live) sum += ms / n; } else { m0 = 0; sum = 0; }               // the pool is nearly empty while the world loads
                 if (!live && m0 >= 20 && now > 0.1f && now < 4) {   // 10 s of play: VODKA has set its own distance by now
+                    if (minor_code && !minor[0].on) {               // the game fills these in long after it makes the pool
+                        minor_ok = 1;
+                        for (int j = 0; j < 14; j++) { base[j] = *minor[j].at; if (!(base[j] > 0.05f && base[j] < 1.01f)) minor_ok = 0; }
+                        say("less important objects: factors %.2f %.2f %.2f %.2f and %.2f %.2f %.2f %.2f%s", base[0], base[1], base[4], base[5], base[7], base[8], base[11], base[12], minor_ok ? "" : ", not as expected, they are left alone");
+                    }
                     live = 1; dyn_init(&dyn, lod.on ? lod.theirs : now, step_max(best / 100.f), step_min(worst / 100.f), 1000.f / fps, sum / m0, goal);
                     say("distance %.0f %%, small objects %.2f: taking over at step %d of %d..%d. Frames take %.1f ms, holding %.0f fps", now * 100, *cull.at, dyn.i, dyn.best, dyn.worst, sum / m0, 1000 / dyn.target);
                 }

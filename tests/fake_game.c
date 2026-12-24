@@ -34,7 +34,7 @@ int main(int c, char **v) {
     put(0x3E57551, "c5f8100d536b3006"); put(0x3E575E8, "c5fb100dcc6a3006"); put(0x551879A, nodetail ? "c5fa1005ae80ac04" : "c5fa1005ae80ac03");
     put(0x22266BD, "488b0dacfb210548"); put(0x22266D4, "c5fa593de48ec207"); *(volatile float *)(g + 0x9E4F5C0) = 1e-7f; *(volatile LONG64 *)(g + 0x7446270) = 1000000;
     hd = (void *)(g + 0xA15E0AC); props = (void *)(g + 0xA15E0C0); cars = (void *)(g + 0x8FE0850); *hd = *props = 1;
-    minor = (void *)(g + 0xA15E0C8); { static const float S[14] = {.3f, .6f, .4f, .4f, .4f, .8f, 1, .7f, .5f, .5f, .4f, .4f, .7f, 1}; memcpy((void *)minor, S, sizeof S); }
+    minor = (void *)(g + 0xA15E0C8); { for (int j = 0; j < 14; j++) minor[j] = 0; }   // filled in later, as in the game
     put(0x3E57645, "c5fc10057b6a3006"); put(0x3E57684, "c5f810055c6a3006"); put(0x3E57591, "c5fb10055f6b3006"); put(0x4F2E3CA, "c5fa108c24900000"); put(0x4F2E3D7, "c5fa108c24980000");
     lod = (void *)(g + 0xA15E200); cull = (void *)(g + 0x684984C); sc = (void *)(g + 0x9F36104); *(volatile float *)(g + 0x6849844) = 1.f / fps;
     volatile ULONG64 *t = (void *)(g + 0x9C3E060), *u = (void *)(g + 0x98D26D8);
@@ -43,6 +43,7 @@ int main(int c, char **v) {
     CreateThread(0, 0, game, 0, 0, 0); Sleep(14000);
     check("loading: distance is left alone", *lod == 0.8f);
     if (bad) { check("other build: nothing is touched", *lod == 0.8f && sc[5] == 0); run = 0; return fails; }
+    { static const float S[14] = {.3f, .6f, .4f, .4f, .4f, .8f, 1, .7f, .5f, .5f, .4f, .4f, .7f, 1}; memcpy((void *)minor, S, sizeof S); }
     fixed_ = slow ? 16 : 10; load = 15; *u = 2500 * M; Sleep(60000);
     check("light scene: detail grows", *lod * (nodetail ? 1 : *hd) > 0.86f && *lod <= 1.001f);
     if (slow) check("cap out of reach: full picture at 30 instead", *lod == 1 && *hd == 1 && minor[0] == .3f && minor[12] == .7f);
