@@ -9,10 +9,13 @@ typedef struct {
     int rise;                           // MB that must be left before the draw distance grows past where it started
     unsigned min;                       // shortest draw distance, percent
 } Card;
+// 6 GB: from play on an RTX 3060 Laptop. With 330 MB or more left frames were on time, below 150 MB they were not.
+// 12 GB: from play on an RTX 4070 Super at 1440p. At most 9.6 of 10.9 GB were used, and 70 % distance was no faster than 90 %.
+// 8 GB: between the two, not measured.
 static const Card CARDS[] = {
-    { 6, {200, 100,  75,  50}, {0, 200, 100,  60}, 150,  600, 300, 50},
-    { 8, {  0, 200, 100,  75}, {0,   0, 200, 100}, 200,  800, 400, 60},
-    {12, {  0, 300, 200, 100}, {0,   0, 300, 200}, 300, 1200, 600, 70},
+    { 6, {200, 100,  75,  50}, {0, 200, 100,  60}, 250,  700, 450, 50},
+    { 8, {  0, 200, 100,  75}, {0,   0, 200, 100}, 300,  900, 550, 65},
+    {12, {  0, 300, 200, 100}, {0,   0, 300, 200}, 400, 1200, 700, 80},
 };
 static const Card *card_for(unsigned gb, unsigned dedicated_mb) {
     if (!gb) gb = dedicated_mb >= 11000 ? 12 : dedicated_mb >= 7500 ? 8 : 6;
